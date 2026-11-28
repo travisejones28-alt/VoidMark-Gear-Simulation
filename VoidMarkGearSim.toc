@@ -2,7 +2,7 @@
 ## Title: VoidMark Gear Sim
 ## Notes: Saves your gear, bag/bank gear, stats and talents and copies them to the VoidMark Warpath gear sim.
 ## Author: VoidMark
-## Version: 0.1.0
+## Version: 0.1.1
 ## SavedVariables: VoidMarkGearSimDB, VoidMarkGearSimUsage
 ## IconTexture: Interface\Icons\INV_Chest_Cloth_51
 Usage.lua

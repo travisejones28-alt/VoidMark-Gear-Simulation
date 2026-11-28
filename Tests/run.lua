@@ -224,6 +224,25 @@ test("Copy window opens selected with the text; logout saves .export for Warpath
     out:write(G.char.export); out:close()
 end)
 
+test("Close button hides the window directly (works in combat); Sim toggles it", function()
+    local f = VoidMarkGearSimWindow
+    SlashCmdList.VOIDMARKGEARSIM("")
+    assert(not f.shown, "second Sim click closes")
+    SlashCmdList.VOIDMARKGEARSIM("")
+    assert(f.shown, "opens again")
+    HideUIPanel = function() error("panel manager blocked in combat") end
+    local closed = false
+    for _, w in ipairs(frames) do
+        if w.scripts.OnClick and w ~= VoidMarkGearSimCharacterButton then
+            local ok = pcall(w.scripts.OnClick, w)
+            if ok and not f.shown then closed = true; break end
+            f:Show()
+        end
+    end
+    assert(closed, "close without the panel manager")
+    HideUIPanel = nil
+end)
+
 test("Character window gets the Sim button at login", function()
     assert(VoidMarkGearSimCharacterButton, "button")
 end)

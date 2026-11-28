@@ -13,7 +13,7 @@ local addonName, G = ...
 -- Nothing is sent anywhere. Copy it with /vmsim or the Sim button on the
 -- character window and paste it into VoidMark Warpath > Gear Sim, or let Warpath
 -- read this saved file after /reload.
-G.version = "0.1.0"
+G.version = "0.1.1"
 G.MAX_LINES = 40
 G.MAX_ITEMS = 150
 local NOT_GEAR = { INVTYPE_BAG = true, INVTYPE_NON_EQUIP = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true,

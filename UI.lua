@@ -32,6 +32,9 @@ function G:CopyWindow()
     f.info:SetJustifyH("LEFT")
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -2)
+    -- The template's own click goes through the game's panel manager, which is blocked in
+    -- combat. Hide the window directly so it always closes.
+    close:SetScript("OnClick", function() f:Hide() end)
     local scroll = CreateFrame("ScrollFrame", "VoidMarkGearSimScroll", f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 14, -78)
     scroll:SetPoint("BOTTOMRIGHT", -32, 46)
@@ -52,7 +55,7 @@ function G:CopyWindow()
     refresh:SetSize(140, 24)
     refresh:SetPoint("BOTTOMLEFT", 14, 14)
     refresh:SetText("Read again")
-    refresh:SetScript("OnClick", function() G:ShowCopy() end)
+    refresh:SetScript("OnClick", function() f:Hide(); G:ShowCopy() end)
     local select = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     select:SetSize(140, 24)
     select:SetPoint("LEFT", refresh, "RIGHT", 8, 0)
@@ -66,6 +69,7 @@ end
 
 function G:ShowCopy()
     if not self.char then return end
+    if self.window and self.window:IsShown() then self.window:Hide(); return end
     self:Snapshot(true)
     local text = self:SaveExport()
     if not text then self:Print("Couldn't build the sim text. Try /reload."); return end
