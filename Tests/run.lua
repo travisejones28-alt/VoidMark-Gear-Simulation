@@ -110,6 +110,7 @@ function GetSpellBonusDamage(s) return s == 6 and 264 or 241 end
 function GetSpellBonusHealing() return 241 end
 function GetSpellCritChance() return 4.5 end
 function GetSpellHitModifier() return 0 end
+function UnitSpellHaste() return 15 end
 function GetCritChance() return 5 end
 function GetHitModifier() return 0 end
 function UnitArmor() return 900, 1100 end
@@ -173,7 +174,7 @@ test("Login builds the snapshot: worn, bag gear, stats, buffs, talents", functio
     local crown = c.items[link(16693, "Devout Crown", "2588")]
     eq(crown.loc, "INVTYPE_HEAD"); eq(crown.ilvl, 62); eq(crown.stats.ITEM_MOD_INTELLECT_SHORT, 24)
     eq(crown.lines[1], "Binds when picked up"); eq(crown.lines[2], "Head | Cloth")
-    eq(c.stats.health, 3747); eq(c.stats.spellDamage.shadow, 264); eq(c.stats.stamina.total, 83); eq(c.stats.regen.casting, 8.25)
+    eq(c.stats.haste, 15, "spell haste"); eq(c.stats.health, 3747); eq(c.stats.spellDamage.shadow, 264); eq(c.stats.stamina.total, 83); eq(c.stats.regen.casting, 8.25)
     eq(c.buffs[1], "Shadowform")
     eq(c.name, "Voidmark Soulreaver", "full name with surname"); eq(c.realm, "CAMWOWUS2Realm8PvP", "realm when GetRealmName is empty")
     eq(#c.talents, 1); eq(#c.talents[1].list, 3, "purchased talents only")

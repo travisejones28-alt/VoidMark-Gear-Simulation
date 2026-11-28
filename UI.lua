@@ -96,8 +96,10 @@ end
 function G:CharacterButton()
     if self.charButton or not PaperDollFrame then return end
     local b = CreateFrame("Button", "VoidMarkGearSimCharacterButton", PaperDollFrame, "UIPanelButtonTemplate")
-    b:SetSize(54, 22)
-    b:SetPoint("TOPLEFT", CharacterFrame or PaperDollFrame, "TOPRIGHT", -2, -48)
+    b:SetSize(60, 22)
+    -- Just below the character window's bottom-right corner: Forever's window has tabs down
+    -- its right side that covered the old spot.
+    b:SetPoint("TOPRIGHT", CharacterFrame or PaperDollFrame, "BOTTOMRIGHT", 0, -2)
     b:SetText("Sim")
     b:SetScript("OnClick", function() G:ShowCopy() end)
     b:SetScript("OnEnter", function()

@@ -13,7 +13,7 @@ local addonName, G = ...
 -- Nothing is sent anywhere. Copy it with /vmsim or the Sim button on the
 -- character window and paste it into VoidMark Warpath > Gear Sim, or let Warpath
 -- read this saved file after /reload.
-G.version = "0.2.1"
+G.version = "0.2.2"
 G.MAX_LINES = 40
 G.MAX_ITEMS = 150
 local NOT_GEAR = { INVTYPE_BAG = true, INVTYPE_NON_EQUIP = true, INVTYPE_NON_EQUIP_IGNORE = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true,
@@ -245,6 +245,8 @@ function G:ReadStats()
         s.spellCrit = {}
         for school, key in pairs(SCHOOLS) do s.spellCrit[key] = self:Num(self:Call(GetSpellCritChance, school)) end
     end
+    -- Forever shows spell haste on the character sheet ("Haste: 15.0%").
+    s.haste = self:Num(self:Call(UnitSpellHaste, "player")) or self:Num(self:Call(GetHaste))
     s.spellHit = self:Num(self:Call(GetSpellHitModifier))
     s.meleeCrit = self:Num(self:Call(GetCritChance))
     s.meleeHit = self:Num(self:Call(GetHitModifier))
