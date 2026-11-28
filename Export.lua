@@ -6,7 +6,9 @@ local _, G = ...
 -- read it from the saved file without any copy/paste.
 
 local function esc(s)
-    return (s:gsub('[%c"\\]', function(ch)
+    -- "|" is written as \u007c: WoW's text box turns |c..|h[Name]|h|r item links into plain
+    -- [Name] when copied, which broke the paste. Without any "|" the text copies unchanged.
+    return (s:gsub('[%c"\\|]', function(ch)
         if ch == '"' then return '\\"' elseif ch == "\\" then return "\\\\"
         elseif ch == "\n" then return "\\n" elseif ch == "\r" then return "\\r" elseif ch == "\t" then return "\\t" end
         return string.format("\\u%04x", ch:byte())

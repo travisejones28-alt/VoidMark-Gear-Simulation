@@ -13,10 +13,10 @@ local addonName, G = ...
 -- Nothing is sent anywhere. Copy it with /vmsim or the Sim button on the
 -- character window and paste it into VoidMark Warpath > Gear Sim, or let Warpath
 -- read this saved file after /reload.
-G.version = "0.1.1"
+G.version = "0.2.0"
 G.MAX_LINES = 40
 G.MAX_ITEMS = 150
-local NOT_GEAR = { INVTYPE_BAG = true, INVTYPE_NON_EQUIP = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true,
+local NOT_GEAR = { INVTYPE_BAG = true, INVTYPE_NON_EQUIP = true, INVTYPE_NON_EQUIP_IGNORE = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true,
     INVTYPE_BODY = true, INVTYPE_TABARD = true, [""] = true }
 G.NOT_GEAR = NOT_GEAR
 local SCHOOLS = { [2] = "holy", [3] = "fire", [4] = "nature", [5] = "frost", [6] = "shadow", [7] = "arcane" }
@@ -39,15 +39,46 @@ function G:Now() return time() end
 function G:Print(s) if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffae82ffVoidMark Gear Sim:|r " .. tostring(s)) end end
 function G:ItemID(link) link = self:Text(link); return link and tonumber(link:match("item:(%d+)")) end
 
+-- Forever characters have a first name and a surname ("Voidmark Soulreaver"). UnitName gives
+-- only the first name (and the surname where other clients put a realm), so build the full name.
+function G:FullName()
+    if NameUtil and NameUtil.GetFullNameWithoutRealm and UnitNameUnmodified then
+        local first, last = self:Call(UnitNameUnmodified, "player")
+        first, last = self:Text(first), self:Text(last)
+        if first and first ~= "" then
+            local full = self:Text(self:Call(NameUtil.GetFullNameWithoutRealm, first, last))
+            if full and full ~= "" then return full end
+            return (last and last ~= "") and (first .. " " .. last) or first
+        end
+    end
+    local first, second = self:Call(UnitName, "player")
+    first, second = self:Text(first), self:Text(second)
+    if not first or first == "" then return nil end
+    local realm = self:Text(self:Call(GetRealmName)) or ""
+    if second and second ~= "" and second:gsub("%s", ""):lower() ~= realm:gsub("%s", ""):lower() and not first:find(" ", 1, true) then
+        return first .. " " .. second
+    end
+    return first
+end
+
 function G:Initialize()
     local db = type(VoidMarkGearSimDB) == "table" and VoidMarkGearSimDB or {}
     VoidMarkGearSimDB = db
     db.version = 1
     db.chars = type(db.chars) == "table" and db.chars or {}
     self.db = db
-    local name = self:Text((self:Call(UnitName, "player"))) or "Unknown"
-    local realm = self:Text((self:Call(GetRealmName))) or "Unknown"
+    local name = self:FullName() or "Unknown"
+    local realm = self:Text((self:Call(GetRealmName)))
+    if not realm or realm == "" then realm = self:Text((self:Call(GetNormalizedRealmName))) end
+    if not realm or realm == "" then realm = "Unknown" end
     self.key = name .. "-" .. realm
+    -- 0.1.x saved Forever characters under the first name only; drop that stale copy.
+    local first = self:Text((self:Call(UnitName, "player")))
+    if first and first ~= name then
+        for key in pairs(db.chars) do
+            if key == first .. "-" .. realm or key == first .. "-" or key == first .. "-Unknown" then db.chars[key] = nil end
+        end
+    end
     local c = type(db.chars[self.key]) == "table" and db.chars[self.key] or {}
     db.chars[self.key] = c
     c.name, c.realm = name, realm
@@ -230,8 +261,41 @@ function G:ReadBuffs()
     return names
 end
 
+-- Forever keeps talents in the modern trait system (C_Traits). Each purchased talent's name
+-- comes from its spell. Falls back to the Classic talent API on other clients.
+function G:ReadTraitTalents()
+    if not (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo and C_Traits.GetEntryInfo) then return nil end
+    local configID
+    if C_ClassTalents and C_ClassTalents.GetActiveConfigID then configID = self:Call(C_ClassTalents.GetActiveConfigID) end
+    if not configID and C_SpecializationInfo and C_SpecializationInfo.GetCombatConfigIDForSpecGroup then
+        local group = C_SpecializationInfo.GetActiveSpecGroup and self:Call(C_SpecializationInfo.GetActiveSpecGroup) or 1
+        configID = self:Call(C_SpecializationInfo.GetCombatConfigIDForSpecGroup, group)
+    end
+    if not configID then return nil end
+    local config = self:Call(C_Traits.GetConfigInfo, configID)
+    if type(config) ~= "table" or type(config.treeIDs) ~= "table" then return nil end
+    local spellName = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
+    local list = {}
+    for _, treeID in ipairs(config.treeIDs) do
+        local nodes = self:Call(C_Traits.GetTreeNodes, treeID)
+        for _, nodeID in ipairs(type(nodes) == "table" and nodes or {}) do
+            local node = self:Call(C_Traits.GetNodeInfo, configID, nodeID)
+            local rank = type(node) == "table" and self:Num(node.currentRank or node.ranksPurchased) or 0
+            if rank > 0 and node.activeEntry then
+                local entry = self:Call(C_Traits.GetEntryInfo, configID, node.activeEntry.entryID)
+                local def = entry and entry.definitionID and C_Traits.GetDefinitionInfo and self:Call(C_Traits.GetDefinitionInfo, entry.definitionID)
+                local name = type(def) == "table" and (self:Text(def.overrideName) or (def.spellID and self:Text((self:Call(spellName, def.spellID)))))
+                if name and name ~= "" then list[#list + 1] = { n = name, r = rank, m = self:Num(node.maxRanks) or rank } end
+            end
+        end
+    end
+    return { { tab = "Talents", list = list } }
+end
+
 function G:ReadTalents()
-    if type(GetNumTalentTabs) ~= "function" then return nil end
+    local traits = self:ReadTraitTalents()
+    if traits and #traits[1].list > 0 then return traits end
+    if type(GetNumTalentTabs) ~= "function" then return traits end
     local tabs = {}
     for tab = 1, self:Num(self:Call(GetNumTalentTabs)) or 0 do
         local tabName = self:Call(GetTalentTabInfo, tab)

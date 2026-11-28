@@ -56,7 +56,7 @@ local ITEMS = {
           "Equip: Increases damage and healing done by magical spells and effects by up to 30." } },
     [22268] = { "Draconic Infused Emblem", 3, 63, 58, "INVTYPE_TRINKET", {}, { "Unique-Equipped", "Trinket",
           "Use: Increases damage and healing done by magical spells and effects by up to 100 for 15 sec. (1 Min, 15 Sec Cooldown)" } },
-    [14047] = { "Runecloth", 1, 50, 0, "", {}, {} },
+    [14047] = { "Runecloth", 1, 50, 0, "INVTYPE_NON_EQUIP_IGNORE", {}, {} },
     [5976] = { "Guild Tabard", 1, 20, 0, "INVTYPE_TABARD", {}, { "Tabard" } },
     [18102] = { "Dragonrider Boots", 3, 63, 58, "INVTYPE_FEET", {}, { "Feet | Cloth", "61 Armor", "+5 Stamina", "+16 Intellect",
           "Equip: Increases damage and healing done by magical spells and effects by up to 18." } },
@@ -93,8 +93,12 @@ C_Container = {
     GetContainerItemLink = function(bag, slot) local b = bags[bag] or bank[bag]; return b and b[slot] end,
 }
 NUM_BAG_SLOTS = 4; NUM_BANKBAGSLOTS = 7; BANK_CONTAINER = -1
-function UnitName() return "Voidmark Soulreaver" end
-function GetRealmName() return "CAMWOW US2 Realm 8 PvP" end
+-- Forever: UnitName gives the first name; the surname comes from UnitNameUnmodified.
+function UnitName() return "Voidmark" end
+function UnitNameUnmodified() return "Voidmark", "Soulreaver" end
+NameUtil = { GetFullNameWithoutRealm = function(first, last) return first .. " " .. last end }
+function GetRealmName() return "" end
+function GetNormalizedRealmName() return "CAMWOWUS2Realm8PvP" end
 function UnitClass() return "Priest", "PRIEST" end
 function UnitRace() return "Undead", "Scourge" end
 function UnitLevel() return 60 end
@@ -111,8 +115,19 @@ function UnitArmor() return 900, 1100 end
 function UnitResistance(_, i) return 0, i == 2 and 15 or 0 end
 function GetManaRegen() return 30.5, 8.25 end
 C_UnitAuras = { GetAuraDataByIndex = function(_, i) local b = { "Shadowform", 'Power Word: "Fortitude"' }; return b[i] and { name = b[i] } end }
-function GetNumTalentTabs() return 3 end
-function GetTalentTabInfo(t) return ({ "Discipline", "Holy", "Shadow" })[t] end
+-- Forever talents live in C_Traits; the Classic API only shows an empty tree.
+local TRAITS = { [11] = { "Shadow Focus", 5, 5 }, [12] = { "Darkness", 5, 5 }, [13] = { "Shadowform", 1, 1 }, [14] = { "Mind Flay", 0, 1 } }
+C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+C_Traits = {
+    GetConfigInfo = function(id) return id == 7 and { treeIDs = { 900 } } end,
+    GetTreeNodes = function() return { 11, 12, 13, 14 } end,
+    GetNodeInfo = function(_, node) local d = TRAITS[node]; return { currentRank = d[2], maxRanks = d[3], activeEntry = { entryID = node * 10 } } end,
+    GetEntryInfo = function(_, entry) return { definitionID = entry * 10 } end,
+    GetDefinitionInfo = function(def) return { spellID = def } end,
+}
+C_Spell = { GetSpellName = function(spell) local d = TRAITS[spell / 100]; return d and d[1] end }
+function GetNumTalentTabs() return 1 end
+function GetTalentTabInfo() return nil end
 function GetNumTalents(t) return t == 3 and 3 or 1 end
 function GetTalentInfo(t, i)
     if t == 3 then return ({ "Shadow Focus", "Darkness", "Shadowform" })[i], "icon", i, 1, ({ 5, 5, 1 })[i], ({ 5, 5, 1 })[i] end
@@ -139,9 +154,11 @@ test("TOC version matches and all files load", function()
 end)
 
 test("Login builds the snapshot: worn, bag gear, stats, buffs, talents", function()
+    VoidMarkGearSimDB = { chars = { ["Voidmark-CAMWOWUS2Realm8PvP"] = { name = "Voidmark" } } }
     fire("ADDON_LOADED", "VoidMarkGearSim")
+    eq(VoidMarkGearSimDB.chars["Voidmark-CAMWOWUS2Realm8PvP"], nil, "first-name-only record from 0.1 removed")
     fire("PLAYER_LOGIN"); flush()
-    local c = VoidMarkGearSimDB.chars["Voidmark Soulreaver-CAMWOW US2 Realm 8 PvP"]
+    local c = VoidMarkGearSimDB.chars["Voidmark Soulreaver-CAMWOWUS2Realm8PvP"]
     assert(c and c == G.char, "character record")
     eq(c.slots[1], link(16693, "Devout Crown", "2588"), "worn head keeps enchant")
     eq(c.slots[19], link(5976, "Guild Tabard"))
@@ -153,7 +170,10 @@ test("Login builds the snapshot: worn, bag gear, stats, buffs, talents", functio
     eq(crown.loc, "INVTYPE_HEAD"); eq(crown.ilvl, 62); eq(crown.stats.ITEM_MOD_INTELLECT_SHORT, 24)
     eq(crown.lines[1], "Binds when picked up"); eq(crown.lines[2], "Head | Cloth")
     eq(c.stats.health, 3747); eq(c.stats.spellDamage.shadow, 264); eq(c.stats.stamina.total, 83); eq(c.stats.regen.casting, 8.25)
-    eq(c.buffs[1], "Shadowform"); eq(c.talents[3].tab, "Shadow"); eq(c.talents[3].list[1].n, "Shadow Focus"); eq(c.talents[3].list[1].r, 5)
+    eq(c.buffs[1], "Shadowform")
+    eq(c.name, "Voidmark Soulreaver", "full name with surname"); eq(c.realm, "CAMWOWUS2Realm8PvP", "realm when GetRealmName is empty")
+    eq(#c.talents, 1); eq(#c.talents[1].list, 3, "purchased talents only")
+    eq(c.talents[1].list[1].n, "Shadow Focus"); eq(c.talents[1].list[1].r, 5); eq(c.talents[1].list[1].m, 5); eq(c.talents[1].list[3].n, "Shadowform")
     eq(c.class, "PRIEST"); eq(c.level, 60)
     eq(next(c.bank), nil, "bank unknown until opened")
 end)
@@ -209,6 +229,8 @@ test("Export text: header, length and checksum match, JSON escapes quotes", func
     assert(json:find('"bank":1', 1, true))
     assert(json:find('"8.2500"', 1, true) == nil and json:find('8.2500', 1, true), "decimal numbers")
     assert(not json:find("Runecloth", 1, true), "non-gear left out")
+    assert(not text:find("|", 1, true), "no | anywhere, so copying from the game's text box can't change it")
+    assert(json:find("\\u007ccff0070dd\\u007cHitem:16693", 1, true), "links kept, | written as \\u007c")
 end)
 
 test("Copy window opens selected with the text; logout saves .export for Warpath", function()
