@@ -13,7 +13,7 @@ local addonName, G = ...
 -- Nothing is sent anywhere. Copy it with /vmsim or the Sim button on the
 -- character window and paste it into VoidMark Warpath > Gear Sim, or let Warpath
 -- read this saved file after /reload.
-G.version = "0.2.2"
+G.version = "0.2.3"
 G.MAX_LINES = 40
 G.MAX_ITEMS = 150
 local NOT_GEAR = { INVTYPE_BAG = true, INVTYPE_NON_EQUIP = true, INVTYPE_NON_EQUIP_IGNORE = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true,
@@ -73,7 +73,6 @@ function G:Initialize()
     if not realm or realm == "" then realm = "Unknown" end
     self.key = name .. "-" .. realm
     self.first = self:Text((self:Call(UnitName, "player")))
-    self:DropStale(name, realm)
     local c = type(db.chars[self.key]) == "table" and db.chars[self.key] or {}
     db.chars[self.key] = c
     c.name, c.realm = name, realm
@@ -82,16 +81,36 @@ function G:Initialize()
     c.bank = type(c.bank) == "table" and c.bank or {}
     c.slots = type(c.slots) == "table" and c.slots or {}
     self.char = c
+    self:DropStale(name, realm)
     return c
 end
 
 -- Forever can leave the realm empty while addons load. Read it again later and move
 -- the record to its real key.
 -- 0.1.x saved Forever characters under the first name only; drop that stale copy.
+-- Its bank list is kept: the bank can only be read while it's open, so losing it would leave
+-- bank gear out until the next bank visit.
 function G:DropStale(name, realm)
     local first = self.first
     if not first or first == name then return end
-    for _, key in ipairs({ first .. "-" .. realm, first .. "-", first .. "-Unknown" }) do self.db.chars[key] = nil end
+    local c = self.char
+    -- Any key that is the first name alone ("Voidmark-<realm>"); full names have a space.
+    local stale = {}
+    for key in pairs(self.db.chars) do if key:sub(1, #first + 1) == first .. "-" then stale[#stale + 1] = key end end
+    for _, key in ipairs(stale) do
+        local old = self.db.chars[key]
+        if type(old) == "table" and old ~= c then
+            if c and type(old.bank) == "table" and next(old.bank) and not next(c.bank or {}) then
+                c.bank = old.bank
+                c.bankAt = old.bankAt
+                c.items = c.items or {}
+                for link in pairs(old.bank) do
+                    if old.items and old.items[link] and not c.items[link] then c.items[link] = old.items[link] end
+                end
+            end
+            self.db.chars[key] = nil
+        end
+    end
 end
 
 function G:RefreshRealm()

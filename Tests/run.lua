@@ -156,9 +156,14 @@ test("TOC version matches and all files load", function()
 end)
 
 test("Login builds the snapshot: worn, bag gear, stats, buffs, talents", function()
-    VoidMarkGearSimDB = { chars = { ["Voidmark-CAMWOWUS2Realm8PvP"] = { name = "Voidmark" } } }
+    local scepter = link(13349, "Scepter of the Unholy")
+    ITEMS[13349] = { "Scepter of the Unholy", 3, 63, 58, "INVTYPE_WEAPONMAINHAND", {}, { "Main Hand | Mace", "+5 Stamina",
+        "Equip: Increases damage done by Shadow spells and effects by up to 88." } }
+    VoidMarkGearSimDB = { chars = { ["Voidmark-CAMWOWUS2Realm8PvP"] = { name = "Voidmark", bank = { [scepter] = 1 }, bankAt = 1795000000,
+        items = { [scepter] = { name = "Scepter of the Unholy", loc = "INVTYPE_WEAPONMAINHAND", lines = { "Main Hand | Mace" }, stats = {} } } } } }
     fire("ADDON_LOADED", "VoidMarkGearSim")
     eq(G.char.realm, "Unknown", "realm not loaded yet at ADDON_LOADED")
+    eq(G.char.bank[link(13349, "Scepter of the Unholy")], 1, "bank kept even while the realm is still unknown")
     realmReady = true
     fire("PLAYER_LOGIN"); flush()
     eq(VoidMarkGearSimDB.chars["Voidmark-CAMWOWUS2Realm8PvP"], nil, "first-name-only record from 0.1 removed")
@@ -180,7 +185,9 @@ test("Login builds the snapshot: worn, bag gear, stats, buffs, talents", functio
     eq(#c.talents, 1); eq(#c.talents[1].list, 3, "purchased talents only")
     eq(c.talents[1].list[1].n, "Shadow Focus"); eq(c.talents[1].list[1].r, 5); eq(c.talents[1].list[1].m, 5); eq(c.talents[1].list[3].n, "Shadowform")
     eq(c.class, "PRIEST"); eq(c.level, 60)
-    eq(next(c.bank), nil, "bank unknown until opened")
+    eq(c.bank[link(13349, "Scepter of the Unholy")], 1, "bank list kept from the first-name-only record")
+    eq(c.bankAt, 1795000000, "bank time kept")
+    assert(c.items[link(13349, "Scepter of the Unholy")], "bank item detail kept")
 end)
 
 test("Bank gear is read while the bank is open and kept after it closes", function()
