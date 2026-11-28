@@ -97,8 +97,9 @@ NUM_BAG_SLOTS = 4; NUM_BANKBAGSLOTS = 7; BANK_CONTAINER = -1
 function UnitName() return "Voidmark" end
 function UnitNameUnmodified() return "Voidmark", "Soulreaver" end
 NameUtil = { GetFullNameWithoutRealm = function(first, last) return first .. " " .. last end }
+local realmReady = false
 function GetRealmName() return "" end
-function GetNormalizedRealmName() return "CAMWOWUS2Realm8PvP" end
+function GetNormalizedRealmName() return realmReady and "CAMWOWUS2Realm8PvP" or "" end
 function UnitClass() return "Priest", "PRIEST" end
 function UnitRace() return "Undead", "Scourge" end
 function UnitLevel() return 60 end
@@ -156,8 +157,11 @@ end)
 test("Login builds the snapshot: worn, bag gear, stats, buffs, talents", function()
     VoidMarkGearSimDB = { chars = { ["Voidmark-CAMWOWUS2Realm8PvP"] = { name = "Voidmark" } } }
     fire("ADDON_LOADED", "VoidMarkGearSim")
-    eq(VoidMarkGearSimDB.chars["Voidmark-CAMWOWUS2Realm8PvP"], nil, "first-name-only record from 0.1 removed")
+    eq(G.char.realm, "Unknown", "realm not loaded yet at ADDON_LOADED")
+    realmReady = true
     fire("PLAYER_LOGIN"); flush()
+    eq(VoidMarkGearSimDB.chars["Voidmark-CAMWOWUS2Realm8PvP"], nil, "first-name-only record from 0.1 removed")
+    eq(VoidMarkGearSimDB.chars["Voidmark Soulreaver-Unknown"], nil, "moved off the Unknown realm")
     local c = VoidMarkGearSimDB.chars["Voidmark Soulreaver-CAMWOWUS2Realm8PvP"]
     assert(c and c == G.char, "character record")
     eq(c.slots[1], link(16693, "Devout Crown", "2588"), "worn head keeps enchant")

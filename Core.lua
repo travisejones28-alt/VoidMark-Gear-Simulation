@@ -13,7 +13,7 @@ local addonName, G = ...
 -- Nothing is sent anywhere. Copy it with /vmsim or the Sim button on the
 -- character window and paste it into VoidMark Warpath > Gear Sim, or let Warpath
 -- read this saved file after /reload.
-G.version = "0.2.0"
+G.version = "0.2.1"
 G.MAX_LINES = 40
 G.MAX_ITEMS = 150
 local NOT_GEAR = { INVTYPE_BAG = true, INVTYPE_NON_EQUIP = true, INVTYPE_NON_EQUIP_IGNORE = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true,
@@ -72,13 +72,8 @@ function G:Initialize()
     if not realm or realm == "" then realm = self:Text((self:Call(GetNormalizedRealmName))) end
     if not realm or realm == "" then realm = "Unknown" end
     self.key = name .. "-" .. realm
-    -- 0.1.x saved Forever characters under the first name only; drop that stale copy.
-    local first = self:Text((self:Call(UnitName, "player")))
-    if first and first ~= name then
-        for key in pairs(db.chars) do
-            if key == first .. "-" .. realm or key == first .. "-" or key == first .. "-Unknown" then db.chars[key] = nil end
-        end
-    end
+    self.first = self:Text((self:Call(UnitName, "player")))
+    self:DropStale(name, realm)
     local c = type(db.chars[self.key]) == "table" and db.chars[self.key] or {}
     db.chars[self.key] = c
     c.name, c.realm = name, realm
@@ -88,6 +83,29 @@ function G:Initialize()
     c.slots = type(c.slots) == "table" and c.slots or {}
     self.char = c
     return c
+end
+
+-- Forever can leave the realm empty while addons load. Read it again later and move
+-- the record to its real key.
+-- 0.1.x saved Forever characters under the first name only; drop that stale copy.
+function G:DropStale(name, realm)
+    local first = self.first
+    if not first or first == name then return end
+    for _, key in ipairs({ first .. "-" .. realm, first .. "-", first .. "-Unknown" }) do self.db.chars[key] = nil end
+end
+
+function G:RefreshRealm()
+    local c = self.char
+    if not c or (c.realm and c.realm ~= "Unknown") then return end
+    local realm = self:Text((self:Call(GetRealmName)))
+    if not realm or realm == "" then realm = self:Text((self:Call(GetNormalizedRealmName))) end
+    if not realm or realm == "" then return end
+    local key = c.name .. "-" .. realm
+    if self.db.chars[self.key] == c then self.db.chars[self.key] = nil end
+    c.realm = realm
+    self.key = key
+    self.db.chars[key] = c
+    self:DropStale(c.name, realm)
 end
 
 ------------------------------------------------------------------------------
@@ -335,6 +353,7 @@ end
 
 function G:Snapshot(manual)
     if not self.char then return end
+    self:RefreshRealm()
     self:ScanWorn()
     self:ScanContainers(false)
     if self.bankOpen then self:ScanContainers(true) end
